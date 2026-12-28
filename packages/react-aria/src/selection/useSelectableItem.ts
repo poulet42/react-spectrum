@@ -34,6 +34,7 @@ import {openLink, useRouter} from '../utils/openLink';
 import {PressHookProps, usePress} from '../interactions/usePress';
 import {useEffect, useRef} from 'react';
 import {useId} from '../utils/useId';
+import {useLayoutEffect} from '../utils/useLayoutEffect';
 import {useLongPress} from '../interactions/useLongPress';
 
 export interface SelectableItemOptions extends DOMProps {
@@ -181,6 +182,29 @@ export function useSelectableItem(options: SelectableItemOptions): SelectableIte
       }
     }
   };
+
+  // When virtual focus moves from one item to another, move it before paint so that the resulting
+  // aria-activedescendant update is rendered synchronously. Left pending, it counts towards React's
+  // nested update limit when key presses arrive before React goes idle. Entering the collection is
+  // left to the effect below: on mount, parent refs and listeners are not attached yet.
+  useLayoutEffect(() => {
+    if (
+      shouldUseVirtualFocus &&
+      key === manager.focusedKey &&
+      manager.isFocused &&
+      getActiveElement()?.getAttribute('aria-activedescendant')
+    ) {
+      moveVirtualFocus(ref.current);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    ref,
+    key,
+    manager.focusedKey,
+    manager.childFocusStrategy,
+    manager.isFocused,
+    shouldUseVirtualFocus
+  ]);
 
   // Focus the associated DOM node when this item becomes the focusedKey
   // TODO: can't make this useLayoutEffect bacause it breaks menus inside dialogs
